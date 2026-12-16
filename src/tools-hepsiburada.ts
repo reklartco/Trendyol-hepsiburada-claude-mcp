@@ -29,26 +29,39 @@ function summarizeTransactions(rows: any[]) {
   const typeKey = pick(sample, ["transactionType", "TransactionType", "type", "Type"]);
   const amountKey = pick(sample, ["amount", "Amount", "totalAmount", "TotalAmount", "netAmount", "NetAmount"]);
   const skuKey = pick(sample, ["sku", "Sku", "merchantSku", "MerchantSku", "hbSku", "HbSku"]);
-  const byType: Record<string, { count: number; total: number }> = {};
-  const bySku: Record<string, Record<string, number>> = {};
+  // Tutar alanı { value, currencyCode } nesnesi ya da düz sayı olabilir.
+  const num = (v: any) => Number(v && typeof v === "object" ? v.value : v) || 0;
+  const byType: Record<string, { count: number; total: number; net: number; qty: number }> = {};
+  const bySku: Record<string, { product?: string; qty: number; t: Record<string, number> }> = {};
   for (const r of rows) {
     const t = String(typeKey ? r[typeKey] : "?");
-    const a = Number(amountKey ? r[amountKey] : 0) || 0;
-    byType[t] ??= { count: 0, total: 0 };
+    const a = num(amountKey ? r[amountKey] : 0);
+    const n = r.netAmount !== undefined ? num(r.netAmount) : a;
+    const q = Number(r.quantity) || 0;
+    byType[t] ??= { count: 0, total: 0, net: 0, qty: 0 };
     byType[t].count++;
     byType[t].total += a;
+    byType[t].net += n;
+    byType[t].qty += q;
     if (skuKey && r[skuKey]) {
-      bySku[r[skuKey]] ??= {};
-      bySku[r[skuKey]][t] = (bySku[r[skuKey]][t] ?? 0) + a;
+      const s = (bySku[r[skuKey]] ??= { qty: 0, t: {} });
+      s.product ??= r.productName ?? undefined;
+      if (t === "Payment") s.qty += q;
+      s.t[t] = (s.t[t] ?? 0) + a;
     }
   }
   const types = Object.entries(byType)
-    .map(([type, v]) => ({ type, count: v.count, total: r2(v.total) }))
+    .map(([type, v]) => ({ type, count: v.count, quantity: v.qty, total: r2(v.total), netExVat: r2(v.net) }))
     .sort((a, b) => Math.abs(b.total) - Math.abs(a.total));
   const skus = Object.entries(bySku)
-    .map(([sku, t]) => ({ sku, ...Object.fromEntries(Object.entries(t).map(([k, v]) => [k, r2(v)])) }))
-    .slice(0, 50);
-  return { fieldsUsed: { typeKey, amountKey, skuKey }, byType: types, bySku: skus };
+    .map(([sku, s]) => {
+      const total = Object.values(s.t).reduce((x, y) => x + y, 0);
+      return { sku, product: s.product, soldQty: s.qty, sales: r2(s.t.Payment ?? 0), netAfterDeductions: r2(total), ...Object.fromEntries(Object.entries(s.t).filter(([k]) => k !== "Payment").map(([k, v]) => [k, r2(v)])) };
+    })
+    .sort((a, b) => b.sales - a.sales)
+    .slice(0, 40);
+  const grand = Object.values(byType).reduce((x, v) => x + v.total, 0);
+  return { fieldsUsed: { typeKey, amountKey, skuKey }, netTotal: r2(grand), byType: types, bySku: skus };
 }
 
 export function registerHepsiburadaExtras(server: McpServer, x: Ctx) {
@@ -77,7 +90,7 @@ export function registerHepsiburadaExtras(server: McpServer, x: Ctx) {
         paymentDateStart: z.string().optional(),
         paymentDateEnd: z.string().optional(),
         offset: z.number().int().min(0).optional(),
-        limit: z.number().int().min(1).max(1000).optional(),
+        limit: z.number().int().min(1).max(100).optional(),
         summarize: z.boolean().optional(),
       },
       annotations: READ,
@@ -97,11 +110,11 @@ export function registerHepsiburadaExtras(server: McpServer, x: Ctx) {
         };
         if (!summarize) return c.transactions({ ...base, Offset: offset ?? 0, Limit: limit ?? 100 });
         const rows: any[] = [];
-        for (let off = 0; off < 20_000; off += 500) {
-          const r: any = await c.transactions({ ...base, Offset: off, Limit: 500 });
+        for (let off = 0; off < 20_000; off += 100) {
+          const r: any = await c.transactions({ ...base, Offset: off, Limit: 100 });
           const list = Array.isArray(r) ? r : r?.data ?? r?.items ?? r?.transactions ?? r?.Data ?? [];
           rows.push(...list);
-          if (list.length < 500) break;
+          if (list.length < 100) break;
         }
         return { records: rows.length, ...summarizeTransactions(rows) };
       }),
@@ -126,11 +139,11 @@ export function registerHepsiburadaExtras(server: McpServer, x: Ctx) {
         const end = endDate ?? new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
         const start = startDate ?? new Date(Date.now() + 3 * 3600_000 - 7 * 86_400_000).toISOString().slice(0, 10);
         const rows: any[] = [];
-        for (let off = 0; off < 20_000; off += 500) {
-          const r: any = await c.transactions({ OrderDateStart: toYmd(start), OrderDateEnd: toYmd(end), Offset: off, Limit: 500 });
+        for (let off = 0; off < 20_000; off += 100) {
+          const r: any = await c.transactions({ OrderDateStart: toYmd(start), OrderDateEnd: toYmd(end), Offset: off, Limit: 100 });
           const list = Array.isArray(r) ? r : r?.data ?? r?.items ?? r?.transactions ?? r?.Data ?? [];
           rows.push(...list);
-          if (list.length < 500) break;
+          if (list.length < 100) break;
         }
         return {
           period: { from: start, to: end },
@@ -188,7 +201,7 @@ export function registerHepsiburadaExtras(server: McpServer, x: Ctx) {
     {
       title: "Hepsiburada sipariş/paket durumları",
       description:
-        "status=cancelled (iptal edilen siparişler), paymentawaiting (ödeme bekleyen), shipped (kargoda), delivered (teslim edilen; hasInvoice içerir), undelivered (teslim edilemeyen), unpacked (bölünmüş), missing-invoice (faturası eksik paketler). Tarih '2026-12-01' biçiminde; limit en fazla 50.",
+        "status=cancelled (iptal edilen siparişler), paymentawaiting (ödeme bekleyen), shipped (kargoda), delivered (teslim edilen; hasInvoice içerir), undelivered (teslim edilemeyen), unpacked (bölünmüş), missing-invoice (faturası eksik paketler). Tarih '2026-12-01' ya da '2026-12-01 10:00'; limit en fazla 50.",
       inputSchema: {
         store,
         status: z.enum(["cancelled", "paymentawaiting", "shipped", "delivered", "undelivered", "unpacked", "missing-invoice"]),
@@ -200,7 +213,7 @@ export function registerHepsiburadaExtras(server: McpServer, x: Ctx) {
       annotations: READ,
     },
     ({ store: id, status, beginDate, endDate, offset, limit }) =>
-      run(() => hb(id).listByStatus(status, { begindate: toYmd(beginDate), enddate: toYmd(endDate), offset: offset ?? 0, limit: limit ?? 50 })),
+      run(() => hb(id).listByStatus(status, { begindate: hbDateTime(beginDate), enddate: hbDateTime(endDate, true), offset: offset ?? 0, limit: limit ?? 50 })),
   );
 
   // ---------- iadeler ----------

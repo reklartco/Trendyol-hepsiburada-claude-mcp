@@ -240,7 +240,7 @@ export function registerTrendyolExtras(server: McpServer, x: Ctx) {
     {
       title: "Trendyol finans",
       description:
-        "kind=otherfinancials: transactionType PaymentOrder (hakediş ödemesi), DeductionInvoices (Trendyol'un kestiği hizmet/reklam/kargo faturaları), CreditNote, CommissionInvoice/CommissionInvocie; tarih aralığı en fazla 15 gün. kind=cargoInvoice: kargo faturası kalemleri (invoiceSerialNumber; DeductionInvoices yanıtından). kind=compensation: Trendyol Express tazmin kayıtları. Satış/iade/indirim hareketleri için trendyol_settlements kullanın.",
+        "kind=otherfinancials: transactionType PaymentOrder (hakediş ödemesi), DeductionInvoices (Trendyol'un kestiği hizmet/reklam/kargo faturaları), CreditNote, CommissionInvoice/CommissionInvocie. 15 günden uzun aralık otomatik bölünür ve açıklama bazında toplam döner. kind=cargoInvoice: kargo faturası kalemleri (invoiceSerialNumber; DeductionInvoices yanıtından). kind=compensation: Trendyol Express tazmin kayıtları. Satış/iade/indirim hareketleri için trendyol_settlements kullanın.",
       inputSchema: {
         store,
         kind: z.enum(["otherfinancials", "cargoInvoice", "compensation"]),
@@ -263,7 +263,33 @@ export function registerTrendyolExtras(server: McpServer, x: Ctx) {
         const { start, end } = range(startDate, endDate, 14);
         if (kind === "compensation") return c.compensations({ startDate: start, endDate: end, page: page ?? 0, size: size ?? 50 });
         if (!transactionType) throw new Error("transactionType gerekli (ör. PaymentOrder, DeductionInvoices)");
-        return c.otherFinancials({ transactionType, startDate: start, endDate: end, page: page ?? 0, size: size ?? 500 });
+        // Servis en fazla 15 günlük aralık kabul eder: uzun aralığı parçalara bölüp birleştir ve özetle.
+        if (end - start <= 15 * 86_400_000) return c.otherFinancials({ transactionType, startDate: start, endDate: end, page: page ?? 0, size: size ?? 500 });
+        const rows: any[] = [];
+        for (let s = start; s < end; s += 15 * 86_400_000) {
+          const e = Math.min(end, s + 15 * 86_400_000 - 1);
+          for (let p = 0; p < 20; p++) {
+            const r: any = await c.otherFinancials({ transactionType, startDate: s, endDate: e, page: p, size: 500 });
+            rows.push(...(r?.content ?? []));
+            if (p + 1 >= (r?.totalPages ?? 1)) break;
+          }
+        }
+        const groups: Record<string, { count: number; debt: number; credit: number }> = {};
+        for (const r of rows) {
+          const k = String(r.description ?? r.transactionType ?? "?");
+          const g = (groups[k] ??= { count: 0, debt: 0, credit: 0 });
+          g.count++;
+          g.debt += Number(r.debt) || 0;
+          g.credit += Number(r.credit) || 0;
+        }
+        const r2 = (n: number) => Math.round(n * 100) / 100;
+        return {
+          period: { start: new Date(start).toISOString(), end: new Date(end).toISOString() },
+          records: rows.length,
+          byDescription: Object.entries(groups).map(([description, g]) => ({ description, count: g.count, debt: r2(g.debt), credit: r2(g.credit) })).sort((a, b) => b.debt + b.credit - a.debt - a.credit),
+          content: rows.slice(0, 20),
+          note: rows.length > 20 ? "content ilk 20 kayıttır; toplamlar hepsini kapsar." : undefined,
+        };
       }),
   );
 
