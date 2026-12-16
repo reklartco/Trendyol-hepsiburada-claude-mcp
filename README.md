@@ -4,19 +4,23 @@ Claude (ve MCP destekleyen diğer istemciler) için **Trendyol** ve **Hepsiburad
 
 ## Neler yapabilir?
 
-| Trendyol | Hepsiburada |
-|---|---|
-| Ürünleri listeleme (barkod, stok kodu, onay durumu) | Listingleri listeleme (fiyat, stok, satılabilirlik) |
-| Fiyat ve stok güncelleme + toplu işlem sonucu | Fiyat güncelleme, stok güncelleme + yükleme sonucu |
-| Sipariş paketlerini listeleme | Paketlenecek siparişler, sipariş detayı |
-| Paket durumu: Picking / Invoiced | Paketleri ve kargo barkodlarını listeleme |
-| İade talepleri | — |
-| Müşteri soruları + cevaplama | — |
-| Cari hesap ekstresi (hakediş) | — |
-| Kategori, özellik ve marka sorgulama | — |
-| `trendyol_request`: diğer tüm uç noktalar | `hepsiburada_request`: paketleme, kargo, iptal, fatura, iade, Satıcıya Sor, katalog |
+| | Trendyol | Hepsiburada |
+|---|---|---|
+| **Satış ve kampanya raporu** | `trendyol_sales_report`: ciro, adet, iptal oranı, günlük dağılım, en çok satanlar, kampanya bazında satış, indirimi kimin karşıladığı, tahmini komisyon | `hepsiburada_sales_report`: muhasebe kayıtlarından satış, komisyon, kampanya indirimi, reklam ve kargo kesintileri |
+| **Buybox** | `trendyol_buybox_report`: sıra, buybox fiyatı, kendi fiyatınızla fark | `hepsiburada_buybox`: rakip satıcı, fiyat, puan, kargo süresi |
+| **Kampanyalar** | Siparişlerdeki kampanya/indirim analizi | Satıcı sepet kampanyaları: listeleme, bütçe, limit, yüzde/TL/X al Y öde oluşturma, iptal |
+| **Ürün** | Ürün V2 listeleme, temel bilgi, stok-fiyat, içerik (başlık, açıklama, görsel, özellik), varyant ve teslimat güncelleme, arşiv, kilit kaldırma, silme, denetim sonucu | Listingler, katalog ve onay durumu, listing aç/kapa |
+| **Fiyat / stok** | Toplu güncelleme + işlem sonucu | Fiyat ve stok yükleme + sonuç |
+| **Sipariş** | Order V2 (kişisel veri içermeyen kısa biçim), paket durumu, kargo takip no, tedarik edememe, paket bölme | Paketlenecekler, sipariş detayı, paketler; iptal, kargoda, teslim, teslim edilemeyen, faturası eksik |
+| **İade** | Listeleme, ret nedenleri, geçmiş, onay/ret | Listeleme, onay/ret/ön onay |
+| **Müşteri soruları** | Listeleme + cevaplama | Listeleme, ayrıntı, sayı + cevaplama |
+| **Finans** | Cari ekstre, hakediş ödemeleri, kesinti faturaları (reklam/hizmet), kargo faturası, tazmin | Kayıt bazlı muhasebe (90+ işlem türü), komisyon oranları |
+| **Diğer** | Adresler, kargo firmaları, kategori/özellik/marka, webhook yönetimi | — |
+| **Ham istek** | `trendyol_request` | `hepsiburada_request` |
 
-**Güvenlik:** Her mağaza varsayılan olarak **salt okunur**. Fiyat/stok değiştirmek, soru cevaplamak gibi işlemler için o mağazaya `"allowWrite": true` eklemeniz gerekir. Hata mesajlarında anahtarlar `***` ile gizlenir.
+**Kampanyaya katılma ve reklam yönetimi:** Trendyol'da kampanya ve reklam, Hepsiburada'da pazaryeri kampanyalarına katılım ve HepsiAd için satıcıya açık API yok. Skill, bu ekranları satıcı panelinde (kullanıcı kendisi giriş yaptıktan sonra, tarayıcı aracıyla) yalnız okuyup satış verisiyle birlikte öneri hazırlamayı ve her işlemi onayla yapmayı tarif eder.
+
+**Güvenlik:** Her mağaza varsayılan olarak **salt okunur**. Fiyat/stok değiştirmek, soru cevaplamak gibi işlemler için kurulum sayfasında "Yazma izni"ni açmanız (ya da `"allowWrite": true`) gerekir. Hata mesajlarında anahtarlar `***` ile gizlenir. Sipariş listesi ve raporlar varsayılan olarak müşteri adı, adres, telefon gibi kişisel verileri döndürmez.
 
 ## Kurulum
 
@@ -30,7 +34,9 @@ npm install        # derlemeyi de yapar (dist/)
 
 ### 1. Mağaza dosyasını hazırlayın
 
-`stores.example.json` dosyasını kopyalayın ve bilgileri doldurun. Varsayılan konum:
+**Kolay yol — kurulum sayfası:** `npm run setup` çalıştırıp `http://127.0.0.1:4747` adresini açın (ya da Claude'a "mağaza kurulum sayfasını aç" deyin; `open_setup_page` aracı sayfayı başlatır). Mağazaları formdan ekleyin, düzenleyin, silin ve "Bağlantıyı dene" ile salt okunur bir istekle doğrulayın. Sayfa yalnız bu bilgisayardan açılır, kayıtlı anahtarları geri göstermez (boş bırakılan anahtar alanı mevcut değeri korur). Çalışan MCP sunucusu dosya değişikliğini kendiliğinden görür.
+
+Elle düzenlemek isterseniz `stores.example.json` dosyasını kopyalayın ve bilgileri doldurun. Varsayılan konum:
 
 - macOS / Linux: `~/.pazaryeri-mcp/stores.json`
 - Windows: `C:\Users\<kullanici>\.pazaryeri-mcp\stores.json`
@@ -103,15 +109,21 @@ claude mcp add pazaryeri -e PAZARYERI_MCP_CONFIG=/yol/stores.json -- node /yol/p
 
 ## Örnek istekler
 
+- "Bross Trendyol'un son 7 günlük satış raporunu çıkar, geçen haftayla karşılaştır"
+- "Hangi ürünlerde buybox'ı kaybediyoruz, fiyatı ne kadar düşürmemiz gerekir?"
+- "3 Al 2 Öde kampanyası bize kazandırıyor mu? Kampanyasız satışlarla karşılaştır ve öneri ver"
+- "Bu ayki reklam ve hizmet kesintilerini özetle"
 - "1Etiket Trendyol'da bugün gelen yeni siparişleri listele"
-- "Stickki'nin cevap bekleyen Trendyol sorularını getir, cevap taslakları hazırla"
-- "Bross Hepsiburada'da ABC-123 stok kodlu ürünün stoğunu 25 yap"
-- "Men Up Trendyol'daki tüm ürünlere %10 indirim uygula, önce listeyi göster"
-- "Geçen 15 günün Trendyol hakedişini özetle"
+- "Stickki'nin cevap bekleyen sorularını getir, cevap taslakları hazırla"
+- "Hepsiburada'daki açık sepet kampanyalarımızı ve kalan bütçeyi göster"
 
 ## Araçlar
 
-`list_stores`, `trendyol_list_products`, `trendyol_update_price_inventory`, `trendyol_get_batch_result`, `trendyol_list_orders`, `trendyol_update_package_status`, `trendyol_list_claims`, `trendyol_list_questions`, `trendyol_answer_question`, `trendyol_settlements`, `trendyol_categories`, `trendyol_request`, `hepsiburada_list_listings`, `hepsiburada_update_prices`, `hepsiburada_update_stocks`, `hepsiburada_get_upload_status`, `hepsiburada_list_orders`, `hepsiburada_get_order`, `hepsiburada_list_packages`, `hepsiburada_request`
+**Genel:** `list_stores`, `open_setup_page`
+
+**Trendyol:** `trendyol_sales_report`, `trendyol_buybox_report`, `trendyol_list_products`, `trendyol_product_details`, `trendyol_update_products`, `trendyol_product_state`, `trendyol_update_price_inventory`, `trendyol_get_batch_result`, `trendyol_list_orders`, `trendyol_update_package_status`, `trendyol_package_action`, `trendyol_list_claims`, `trendyol_claim_info`, `trendyol_claim_action`, `trendyol_list_questions`, `trendyol_answer_question`, `trendyol_settlements`, `trendyol_finance`, `trendyol_seller_info`, `trendyol_webhook`, `trendyol_categories`, `trendyol_request`
+
+**Hepsiburada:** `hepsiburada_sales_report`, `hepsiburada_accounting`, `hepsiburada_commissions`, `hepsiburada_buybox`, `hepsiburada_campaigns`, `hepsiburada_campaign_action`, `hepsiburada_list_listings`, `hepsiburada_listing_state`, `hepsiburada_catalog`, `hepsiburada_update_prices`, `hepsiburada_update_stocks`, `hepsiburada_get_upload_status`, `hepsiburada_list_orders`, `hepsiburada_get_order`, `hepsiburada_list_packages`, `hepsiburada_orders_by_status`, `hepsiburada_claims`, `hepsiburada_claim_action`, `hepsiburada_questions`, `hepsiburada_answer_question`, `hepsiburada_request`
 
 ## Geliştirme
 
@@ -127,8 +139,9 @@ API dokümanları: [developers.trendyol.com](https://developers.trendyol.com) ·
 **pazaryeri-mcp** is a Model Context Protocol (MCP) server that connects Claude and other MCP clients to the seller APIs of **Trendyol** and **Hepsiburada**, Turkey's largest marketplaces.
 
 - Multiple stores (brands/clients) from a single `stores.json`; credentials stay on your machine.
-- Trendyol: products, price & stock updates (with batch result checks), orders, package status, claims, customer questions & answers, settlements, categories/brands, plus a raw request tool.
-- Hepsiburada: listings, price & stock uploads (with upload status), orders, order details, packages, plus a raw request tool for any other endpoint.
+- Trendyol (Product V2 / Order V2): sales & campaign report, buybox report, products and content/variant/delivery updates, archive/unlock/delete, price & stock, orders (PII-free compact view), package actions, claims, customer questions, settlements and other financials, webhooks, plus a raw request tool.
+- Hepsiburada: sales summary from accounting records, commissions, buybox, seller basket campaigns (list/create/cancel), listings and catalog, price & stock, orders and packages by status, claims, customer questions, plus a raw request tool.
+- A local setup page (`npm run setup` or the `open_setup_page` tool) to add and test stores from the browser.
 - Every store is **read-only by default**; set `"allowWrite": true` to enable changes. Secrets are masked in error messages.
 - Ships as a one-click Claude Desktop extension (`.mcpb`, see Releases) and includes a companion skill (`skill/pazaryeri`).
 

@@ -30,18 +30,20 @@ export async function request(opts: {
   url: string;
   headers: Record<string, string>;
   body?: unknown;
+  /** JSON yerine olduğu gibi gönderilecek gövde (ör. FormData) */
+  rawBody?: FormData;
   secrets: string[];
   retries?: number;
 }): Promise<unknown> {
-  const { method, url, headers, body, secrets } = opts;
+  const { method, url, headers, body, rawBody, secrets } = opts;
   const retries = opts.retries ?? 2;
   for (let attempt = 0; ; attempt++) {
     let res: Response;
     try {
       res = await fetch(url, {
         method,
-        headers: { Accept: "application/json", ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...headers },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        headers: { Accept: "application/json", ...(body !== undefined && !rawBody ? { "Content-Type": "application/json" } : {}), ...headers },
+        body: rawBody ?? (body !== undefined ? JSON.stringify(body) : undefined),
         signal: AbortSignal.timeout(60_000),
       });
     } catch (e: any) {

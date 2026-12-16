@@ -5,13 +5,26 @@ import { z } from "zod";
 import { configPath, loadStores, publicView, type Store, type TrendyolStore, type HepsiburadaStore } from "./config.js";
 import { TrendyolClient } from "./trendyol.js";
 import { HepsiburadaClient, HB_SERVICES } from "./hepsiburada.js";
+import { statSync } from "node:fs";
+import { startSetupServer } from "./setup.js";
+import { registerTrendyolExtras, compactPackage } from "./tools-trendyol.js";
+import { registerHepsiburadaExtras } from "./tools-hepsiburada.js";
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 const MAX_CHARS = 90_000;
 
 let stores: Store[] = [];
 let loadError: string | null = null;
+let loadedMtime = -1;
+const mtimeOf = () => {
+  try {
+    return statSync(configPath()).mtimeMs;
+  } catch {
+    return 0;
+  }
+};
 function reload() {
+  loadedMtime = mtimeOf();
   try {
     stores = loadStores();
     loadError = null;
@@ -39,7 +52,13 @@ async function run(fn: () => Promise<unknown>) {
   }
 }
 
+/** stores.json değiştiyse (ör. kurulum sayfasından) yeniden oku */
+function refresh() {
+  if (mtimeOf() !== loadedMtime) reload();
+}
+
 function getStore<P extends Store["platform"]>(id: string, platform: P): Extract<Store, { platform: P }> {
+  refresh();
   if (loadError) throw new Error(`Yapılandırma okunamadı: ${loadError}`);
   const s = stores.find((x) => x.id === id);
   if (!s) {
@@ -52,7 +71,7 @@ function getStore<P extends Store["platform"]>(id: string, platform: P): Extract
 function requireWrite(s: Store) {
   if (!s.allowWrite)
     throw new Error(
-      `"${s.id}" mağazası salt okunur. Yazma işlemi için ${configPath()} dosyasında bu mağazaya "allowWrite": true ekleyin.`,
+      `"${s.id}" mağazası salt okunur. Yazma için kurulum sayfasında (open_setup_page) "Yazma izni" kutusunu işaretleyin ya da ${configPath()} dosyasında bu mağazaya "allowWrite": true ekleyin.`,
     );
 }
 const ty = (id: string) => new TrendyolClient(getStore(id, "trendyol") as TrendyolStore);
@@ -91,9 +110,27 @@ server.registerTool(
   },
   async ({ reload: r }) => {
     if (r) reload();
+    else refresh();
     if (loadError) return fail(`Yapılandırma okunamadı (${configPath()}): ${loadError}`);
     return ok({ configFile: configPath(), stores: stores.map(publicView) });
   },
+);
+
+let setupUrl: string | null = null;
+server.registerTool(
+  "open_setup_page",
+  {
+    title: "Mağaza kurulum sayfası",
+    description:
+      "Mağaza bilgilerini (satıcı ID, API anahtarları, yazma izni) kullanıcının tarayıcıdan girip kaydedeceği yerel sayfayı başlatır ve adresini döndürür. Anahtarları sohbette isteme; kullanıcıyı bu sayfaya yönlendir. Kayıttan sonra diğer araçlar yeni ayarı kendiliğinden kullanır.",
+    inputSchema: {},
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  () =>
+    run(async () => {
+      if (!setupUrl) setupUrl = (await startSetupServer(undefined, reload)).url;
+      return { url: setupUrl, configFile: configPath(), note: "Bu adresi tarayıcıda açın; sayfa yalnız bu bilgisayardan erişilebilir." };
+    }),
 );
 
 // ---------- Trendyol ----------
@@ -101,16 +138,19 @@ server.registerTool(
   "trendyol_list_products",
   {
     title: "Trendyol ürünleri",
-    description: "Trendyol mağazasındaki ürünleri filtreleyerek listeler (barkod, stok kodu, onay ve satış durumu).",
+    description:
+      "Trendyol mağazasındaki ürünleri Ürün V2 servisiyle listeler (content bazında; her content'in variants dizisinde barkod, stok, fiyat). Varsayılan onaylı ürünler; approved=false onaysız ürünleri getirir. page×size en fazla 10.000; daha fazlası için yanıttaki nextPageToken kullanılır.",
     inputSchema: {
       store: storeArg("Trendyol"),
       barcode: z.string().optional(),
       stockCode: z.string().optional(),
-      approved: z.boolean().optional().describe("true: onaylı, false: onaysız"),
-      onSale: z.boolean().optional(),
+      productMainId: z.string().optional(),
+      approved: z.boolean().optional().describe("Varsayılan true (onaylı). false: onaysız ürünler"),
+      onSale: z.boolean().optional().describe("true: satışta, false: satışta değil"),
       archived: z.boolean().optional(),
       page: z.number().int().min(0).optional(),
-      size: z.number().int().min(1).max(200).optional().describe("Varsayılan 50"),
+      size: z.number().int().min(1).max(100).optional().describe("Varsayılan 50, en fazla 100"),
+      nextPageToken: z.string().optional(),
     },
     annotations: READ,
   },
@@ -163,22 +203,34 @@ server.registerTool(
   {
     title: "Trendyol siparişleri",
     description:
-      "Sipariş paketlerini listeler. Tarihler '2026-12-01' gibi verilebilir (Türkiye saati). Trendyol tarih aralığını en fazla 2 hafta kabul eder; daha uzun dönem için parçalı sorgulayın. status örnekleri: Created, Picking, Invoiced, Shipped, Delivered, Cancelled, UnDelivered, Returned.",
+      "Sipariş paketlerini listeler (Order V2). Tarihler '2026-12-01' gibi verilebilir (Türkiye saati); filtre paketin SON GÜNCELLENME tarihine göredir, aralık en fazla 2 hafta, en fazla 1 ay geriye. Varsayılan detail=compact: müşteri adı/adres/telefon olmadan sipariş, tutar, indirim, kampanya ve kalem bilgisi. Kargo/fatura için müşteri bilgisi gerekirse detail=full. Satış özeti için trendyol_sales_report daha uygundur. status: Created, Picking, Invoiced, Shipped, Delivered, Cancelled, UnDelivered, Returned, AtCollectionPoint, UnPacked, UnSupplied, Awaiting.",
     inputSchema: {
       store: storeArg("Trendyol"),
       status: z.string().optional(),
       startDate: dateArg,
       endDate: dateArg,
       orderNumber: z.string().optional(),
+      shipmentPackageIds: z.string().optional(),
       page: z.number().int().min(0).optional(),
       size: z.number().int().min(1).max(200).optional().describe("Varsayılan 50"),
-      orderByField: z.enum(["PackageLastModifiedDate", "CreatedDate"]).optional(),
       orderByDirection: z.enum(["ASC", "DESC"]).optional(),
+      detail: z.enum(["compact", "full"]).optional(),
     },
     annotations: READ,
   },
-  ({ store, startDate, endDate, page, size, ...f }) =>
-    run(() => ty(store).listOrders({ ...f, startDate: toMs(startDate), endDate: toMs(endDate), page: page ?? 0, size: size ?? 50 })),
+  ({ store, startDate, endDate, page, size, detail, ...f }) =>
+    run(async () => {
+      const r: any = await ty(store).listOrders({
+        ...f,
+        orderByField: "PackageLastModifiedDate",
+        startDate: toMs(startDate),
+        endDate: toMs(endDate),
+        page: page ?? 0,
+        size: size ?? 50,
+      });
+      if (detail === "full") return r;
+      return { totalElements: r?.totalElements, totalPages: r?.totalPages, page: r?.page, size: r?.size, content: (r?.content ?? []).map(compactPackage) };
+    }),
 );
 
 server.registerTool(
@@ -475,6 +527,11 @@ server.registerTool(
       return hb(store).call(service, method, path, { query, body });
     }),
 );
+
+// ---------- ek araçlar ----------
+const extraCtx = { run, getStore: getStore as any, requireWrite, ty, hb, toMs, toYmd, storeArg, READ, WRITE };
+registerTrendyolExtras(server, extraCtx);
+registerHepsiburadaExtras(server, extraCtx);
 
 // ---------- başlat ----------
 const transport = new StdioServerTransport();

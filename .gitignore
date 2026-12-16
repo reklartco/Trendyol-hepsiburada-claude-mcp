@@ -3,3 +3,6 @@ dist/
 *.mcpb
 stores.json
 .env
+release/
+stores.json.tmp
+.claude/

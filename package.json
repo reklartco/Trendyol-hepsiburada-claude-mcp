@@ -1,11 +1,12 @@
 {
   "name": "pazaryeri-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Trendyol ve Hepsiburada satıcı API'leri için çok mağazalı MCP sunucusu",
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
+    "setup": "node dist/setup.js",
     "prepare": "npm run build"
   },
   "keywords": [

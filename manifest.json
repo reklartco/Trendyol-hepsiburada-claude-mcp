@@ -2,8 +2,8 @@
   "manifest_version": "0.2",
   "name": "pazaryeri-mcp",
   "display_name": "Pazaryeri (Trendyol + Hepsiburada)",
-  "version": "0.1.0",
-  "description": "Trendyol ve Hepsiburada satıcı API'leri: ürün, fiyat/stok, sipariş, iade, müşteri soruları, cari ekstre. Birden çok mağaza.",
+  "version": "0.2.0",
+  "description": "Trendyol ve Hepsiburada satıcı API'leri: sipariş, ürün ve içerik, fiyat/stok, buybox, kampanya ve satış raporu, komisyon, iade, müşteri soruları, finans. Birden çok mağaza, tarayıcıdan mağaza kurulumu.",
   "author": { "name": "Reklart" },
   "server": {
     "type": "node",
