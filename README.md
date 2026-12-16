@@ -23,8 +23,8 @@ Claude (ve MCP destekleyen diğer istemciler) için **Trendyol** ve **Hepsiburad
 Gerekli: Node.js 18+
 
 ```bash
-git clone https://github.com/reklartco/pazaryeri-mcp.git
-cd pazaryeri-mcp
+git clone https://github.com/reklartco/Trendyol-hepsiburada-claude-mcp.git
+cd Trendyol-hepsiburada-claude-mcp
 npm install        # derlemeyi de yapar (dist/)
 ```
 

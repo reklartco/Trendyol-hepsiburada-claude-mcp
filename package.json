@@ -40,11 +40,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/reklartco/pazaryeri-mcp.git"
+    "url": "git+https://github.com/reklartco/Trendyol-hepsiburada-claude-mcp.git"
   },
-  "homepage": "https://github.com/reklartco/pazaryeri-mcp#readme",
+  "homepage": "https://github.com/reklartco/Trendyol-hepsiburada-claude-mcp#readme",
   "bugs": {
-    "url": "https://github.com/reklartco/pazaryeri-mcp/issues"
+    "url": "https://github.com/reklartco/Trendyol-hepsiburada-claude-mcp/issues"
   },
   "author": "Reklart"
 }
