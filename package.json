@@ -1,0 +1,41 @@
+{
+  "name": "pazaryeri-mcp",
+  "version": "0.1.0",
+  "description": "Trendyol ve Hepsiburada satıcı API'leri için çok mağazalı MCP sunucusu",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "prepare": "npm run build"
+  },
+  "keywords": [
+    "mcp",
+    "trendyol",
+    "hepsiburada",
+    "claude",
+    "pazaryeri",
+    "marketplace"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  },
+  "type": "module",
+  "bin": {
+    "pazaryeri-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "stores.example.json",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}

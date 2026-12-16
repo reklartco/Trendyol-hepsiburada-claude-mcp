@@ -1,0 +1,22 @@
+{
+  "stores": [
+    {
+      "id": "1etiket-trendyol",
+      "firma": "1Etiket",
+      "platform": "trendyol",
+      "sellerId": "123456",
+      "apiKey": "TRENDYOL_API_KEY",
+      "apiSecret": "TRENDYOL_API_SECRET",
+      "allowWrite": false
+    },
+    {
+      "id": "1etiket-hepsiburada",
+      "firma": "1Etiket",
+      "platform": "hepsiburada",
+      "merchantId": "00000000-0000-0000-0000-000000000000",
+      "serviceKey": "HEPSIBURADA_SERVIS_ANAHTARI",
+      "userAgent": "HEPSIBURADA_GELISTIRICI_KULLANICI_ADI",
+      "allowWrite": false
+    }
+  ]
+}

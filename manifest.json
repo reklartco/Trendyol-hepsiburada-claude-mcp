@@ -1,0 +1,28 @@
+{
+  "manifest_version": "0.2",
+  "name": "pazaryeri-mcp",
+  "display_name": "Pazaryeri (Trendyol + Hepsiburada)",
+  "version": "0.1.0",
+  "description": "Trendyol ve Hepsiburada satıcı API'leri: ürün, fiyat/stok, sipariş, iade, müşteri soruları, cari ekstre. Birden çok mağaza.",
+  "author": { "name": "Reklart" },
+  "server": {
+    "type": "node",
+    "entry_point": "dist/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/dist/index.js"],
+      "env": { "PAZARYERI_MCP_CONFIG": "${user_config.stores_file}" }
+    }
+  },
+  "user_config": {
+    "stores_file": {
+      "type": "file",
+      "title": "Mağaza dosyası (stores.json)",
+      "description": "Firmaların Trendyol/Hepsiburada API bilgilerini içeren stores.json dosyası. Örnek: stores.example.json",
+      "required": true
+    }
+  },
+  "keywords": ["trendyol", "hepsiburada", "pazaryeri", "e-ticaret"],
+  "license": "MIT",
+  "compatibility": { "platforms": ["darwin", "win32", "linux"], "runtimes": { "node": ">=18.0.0" } }
+}
