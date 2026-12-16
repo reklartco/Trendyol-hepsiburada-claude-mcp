@@ -37,5 +37,14 @@
   ],
   "engines": {
     "node": ">=18"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/reklartco/pazaryeri-mcp.git"
+  },
+  "homepage": "https://github.com/reklartco/pazaryeri-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/reklartco/pazaryeri-mcp/issues"
+  },
+  "author": "Reklart"
 }

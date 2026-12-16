@@ -23,7 +23,7 @@ Claude (ve MCP destekleyen diğer istemciler) için **Trendyol** ve **Hepsiburad
 Gerekli: Node.js 18+
 
 ```bash
-git clone https://github.com/<kullanici>/pazaryeri-mcp.git
+git clone https://github.com/reklartco/pazaryeri-mcp.git
 cd pazaryeri-mcp
 npm install        # derlemeyi de yapar (dist/)
 ```
@@ -121,6 +121,20 @@ npx @anthropic-ai/mcpb pack . pazaryeri-mcp.mcpb   # Claude Desktop uzantısı
 ```
 
 API dokümanları: [developers.trendyol.com](https://developers.trendyol.com) · [developers.hepsiburada.com](https://developers.hepsiburada.com)
+
+## English
+
+**pazaryeri-mcp** is a Model Context Protocol (MCP) server that connects Claude and other MCP clients to the seller APIs of **Trendyol** and **Hepsiburada**, Turkey's largest marketplaces.
+
+- Multiple stores (brands/clients) from a single `stores.json`; credentials stay on your machine.
+- Trendyol: products, price & stock updates (with batch result checks), orders, package status, claims, customer questions & answers, settlements, categories/brands, plus a raw request tool.
+- Hepsiburada: listings, price & stock uploads (with upload status), orders, order details, packages, plus a raw request tool for any other endpoint.
+- Every store is **read-only by default**; set `"allowWrite": true` to enable changes. Secrets are masked in error messages.
+- Ships as a one-click Claude Desktop extension (`.mcpb`, see Releases) and includes a companion skill (`skill/pazaryeri`).
+
+Install: `npm install`, create `~/.pazaryeri-mcp/stores.json` from `stores.example.json`, then add `node dist/index.js` to your MCP client (or install the `.mcpb`).
+
+This is an unofficial project and is not affiliated with Trendyol or Hepsiburada.
 
 ## Lisans
 
